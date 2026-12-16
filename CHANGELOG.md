@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.2
+
+### Fixed
+
+- Connecting or syncing failed with "Dashlane answered 403 with a body that is not JSON". Requests now carry the Dashlane CLI's client headers (`dashlane-client-agent` and its user agent), which Dashlane's gateway expects from requests signed with a CLI device key
+- When something other than Dashlane's API answers, such as Dashlane's firewall or a proxy in your network, the error now says who answered and what the page says, instead of only "not JSON"
+
 ## 1.2.1
 
 ### Fixed

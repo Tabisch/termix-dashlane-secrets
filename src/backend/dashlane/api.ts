@@ -14,7 +14,26 @@ const DCLI_APP_KEYS = {
     "boUtXxmDgLUtNFaigCMQ3+u+LAx0tg1ePAUE13nkR7dto+Zwq1naOHZTwbxxM7iL",
 };
 
-const USER_AGENT = "Termix Dashlane plugin";
+/**
+ * The Dashlane CLI release whose client this plugin presents itself as. The
+ * keys above belong to the CLI, and Dashlane's API gateway refuses requests
+ * signed with them that don't say which CLI build sent them: it answers 403
+ * with an HTML page instead of a JSON error. Bump it when the CLI's own
+ * version (src/cliVersion.ts) moves far ahead.
+ */
+export const DCLI_VERSION = "6.2649.1";
+
+export const USER_AGENT = `Dashlane CLI v${DCLI_VERSION} (Termix Dashlane plugin)`;
+
+/** The `dashlane-client-agent` header the CLI sends with every request. */
+export function clientAgent(): string {
+  return JSON.stringify({
+    version: DCLI_VERSION,
+    platform: "server_cli",
+    osversion: `${process.platform}-${process.arch}`,
+    partner: "dashlane",
+  });
+}
 
 export interface VaultTransaction {
   identifier: string;
@@ -62,7 +81,8 @@ async function requestUserApi<T>(
       const { host: _host, ...rest } = headers;
       return fetch(url, {
         method,
-        headers: rest,
+        // dashlane-client-agent is one of the unsigned headers Dashlane allows.
+        headers: { ...rest, "dashlane-client-agent": clientAgent() },
         // The signature covers JSON.stringify of this same object.
         body: JSON.stringify(json),
         timeoutMs: 60_000,
@@ -76,8 +96,8 @@ async function requestUserApi<T>(
     parsed = JSON.parse(body);
   } catch {
     throw new DashlaneApiError(
-      `Dashlane answered ${response.status} with a body that is not JSON`,
-      undefined,
+      notJsonMessage(response, body),
+      "dashlane_blocked",
       response.status,
     );
   }
@@ -90,6 +110,43 @@ async function requestUserApi<T>(
     );
   }
   return parsed.data as T;
+}
+
+/**
+ * A non-JSON answer never comes from Dashlane's API itself, which always
+ * answers JSON, but from something in front of it: Dashlane's gateway or
+ * firewall, or a proxy between Termix and the internet. Say which one, so
+ * the person can tell a block by Dashlane from one by their own network.
+ */
+export function notJsonMessage(response: Response, body: string): string {
+  const parts = [`Dashlane answered ${response.status} with a page, not data`];
+  const by = [
+    response.headers.get("server"),
+    response.headers.get("cf-ray") && `ray ${response.headers.get("cf-ray")}`,
+    response.headers.get("x-amz-cf-id") && "CloudFront",
+  ].filter(Boolean);
+  if (by.length) parts[0] += ` (from ${by.join(", ")})`;
+  const text = pageText(body);
+  if (text) parts.push(`it says: ${text}`);
+  parts.push(
+    response.status === 403 || response.status === 407
+      ? "the request was blocked before it reached Dashlane, by Dashlane's firewall or by a proxy between Termix and api.dashlane.com"
+      : "something between Termix and api.dashlane.com answered instead of Dashlane",
+  );
+  return parts.join("; ");
+}
+
+/** The title of an HTML page, or the start of its text, kept short. */
+function pageText(body: string): string {
+  const title = /<title[^>]*>([^<]*)<\/title>/i.exec(body)?.[1];
+  const text = (title ?? body)
+    .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+  return text.length > 160 ? `${text.slice(0, 157)}...` : text;
 }
 
 /** Every transaction in the personal vault. Timestamp 0 means "from the start". */

@@ -85,5 +85,6 @@ Using the tab needs the Use Dashlane permission, which admins and users get by d
 - Not a Dashlane service device key: paste only the part from `dls_` on, or the whole line dcli printed.
 - The vault could not be decrypted: the master password changed since the key was made. Register a new device and connect again.
 - Dashlane refused the device: it was removed in Dashlane. Register a new one.
+- "Dashlane answered 403 with a page, not data": something blocked the request before it reached Dashlane's API. The message names who answered. `cloudflare` or `CloudFront` is Dashlane's own firewall: wait a while and sync again, and check that the Termix server's public IP isn't on a block list. Anything else, such as `squid` or your firewall's name, is a proxy in your network that needs to allow `api.dashlane.com`.
 - Termix refused to create a credential (403): you don't have the credentials permissions. Ask an admin.
 - Connecting fails with "Dashlane login ... is not in a collection you import": the login left your chosen collections, or has no password any more. Tick its collection again, or pick another credential.
