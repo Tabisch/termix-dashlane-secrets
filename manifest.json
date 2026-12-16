@@ -35,6 +35,7 @@
     "db:own",
     "secrets:own",
     "network:outbound",
+    "network:sockets",
     "auth:provide",
     "network:serve",
     "ui:surface",

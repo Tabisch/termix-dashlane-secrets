@@ -52,7 +52,8 @@ Capabilities it asks for:
 | ------------------- | -------------------------------------------------------------------------------------------------------- |
 | `users:impersonate` | A short-lived Termix session per sync, to create, update and delete the user's credentials as that user. |
 | `auth:provide`      | Resolve `dashlane://` references in credentials when a host connects.                                    |
-| `network:outbound`  | Reach `api.dashlane.com`, and Termix's own API on `127.0.0.1`.                                           |
+| `network:outbound`  | Reach Termix's own API on `127.0.0.1`.                                                                   |
+| `network:sockets`   | Reach `api.dashlane.com` with Node's `https`, because Dashlane's Cloudflare blocks Termix's `ctx.fetch`. |
 | `secrets:own`       | Store each user's device key encrypted.                                                                  |
 | `db:own`            | Remember which credential each Dashlane login became.                                                    |
 | `network:serve`     | The tab's API routes.                                                                                    |

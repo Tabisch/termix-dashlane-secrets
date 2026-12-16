@@ -12,6 +12,7 @@ import {
 import type { PluginManifest } from "@termix-ssh/plugin-sdk/manifest";
 import manifestJson from "../../manifest.json";
 import { activate } from "../../src/backend/index.js";
+import { dashlaneTransport } from "../../src/backend/dashlane/transport.js";
 import {
   LOGIN,
   collectionXml,
@@ -114,6 +115,7 @@ async function start(permissions: string[] = ["dashlane-secrets.use"]) {
     permissions,
     fetch: servers.fetch,
   });
+  dashlaneTransport.fetch = servers.fetch;
   servers.resolveTokens((token) => {
     const index = Number(token.replace("fake-token-", "")) - 1;
     return mock.auth.userTokens[index]?.userId;
