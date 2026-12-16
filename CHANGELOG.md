@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.3
+
+### Fixed
+
+- After Dashlane's firewall (Cloudflare) blocked a request, every host connection and every host metrics sample asked Dashlane again, a few times a minute, which kept the block in place. The plugin now stops asking Dashlane for 5 minutes after a block, doubling up to an hour while blocks go on, and the error says until when. A request that reaches Dashlane ends the wait
+
 ## 1.2.2
 
 ### Fixed

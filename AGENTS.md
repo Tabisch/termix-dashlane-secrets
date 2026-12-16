@@ -50,6 +50,10 @@ aren't obvious from the code, and anything that has bitten you before.
   user agent `Dashlane CLI v<DCLI_VERSION>` and the unsigned `dashlane-client-agent` header
   (`platform: server_cli`). Without them Dashlane's gateway answered 403 with an HTML page (1.2.1).
   A non-JSON answer becomes `DashlaneApiError` code `dashlane_blocked`, naming the server that sent it.
+- `blockCooldown` in `api.ts`: after a non-JSON answer or a 429, no request goes to Dashlane for 5 minutes,
+  doubling to an hour. Resolving references runs on every host connect and every host-metrics sample
+  (the resolver doesn't cache failures), and those retries kept Cloudflare blocking. Shared by all users,
+  because Cloudflare blocks by IP.
 - `core-credentials.ts`: Termix's `/credentials` API on `127.0.0.1:30001` with a token from
   `ctx.auth.issueUserToken`. The SDK can only create SSH key credentials, so this is the only way to write
   password credentials.
