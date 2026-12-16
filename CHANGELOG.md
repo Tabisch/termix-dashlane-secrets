@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0
+
+### Changed
+
+- Moved to Termix plugin API 2: the backend runs in its own process and the tab in a sandboxed frame. Needs Termix 26.11.2 or newer; older Termix servers keep 1.2.3
+
 ## 1.2.3
 
 ### Fixed

@@ -82,6 +82,12 @@ aren't obvious from the code, and anything that has bitten you before.
 - Collections are not documented by Dashlane: a collection's members are every GUID written anywhere in it
   except its own `Id` and `SpaceId`. Keep that tolerant.
 - `json()` columns are plain text: the repository `JSON.stringify`s on write.
+- Plugin API 2 (2.0.0, Termix 26.11.2+): the backend runs in its own process, so the scheduler's `every`
+  carries `id: "scheduled-sync"`, which must stay listed in the manifest's `sandbox.schedules`.
+  `node:https` works only because of `network:sockets`. Core's `/credentials` is still reached with
+  `ctx.fetch`. The tab runs in a sandboxed frame: icons the shell draws must be `lucide-react`, and
+  `tests/frontend/frame.test.tsx` runs `checkFrameApp`/`checkFrameViews`. Backend tests use
+  `createMockCtx({ sandbox: true })`.
 - Use npm 11 to install. npm 10 crashes resolving the dev dependency peer set.
 - Releases: run the Release workflow (shared `plugin-release.yml` from Termix-Registry) from a `dev-X.Y.Z`
   branch. Tabisch/termix-registry lists the release within the hour and signs it with its own key. This repo

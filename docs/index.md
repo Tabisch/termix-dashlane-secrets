@@ -14,7 +14,7 @@ The key carries your master password, so treat it like one. Termix stores it enc
 
 ## Connect
 
-1. Install Dashlane from the Plugins tab.
+1. Install Dashlane from the Plugins tab. It needs Termix 26.11.2 or newer.
 2. Open the Dashlane tab from the sidebar.
 3. Paste the key into Service device key and press Connect.
 

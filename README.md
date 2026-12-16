@@ -77,7 +77,7 @@ npm run validate
 npm run build
 ```
 
-To try it on a Termix server (26.10 or newer) with Plugin developer mode on:
+To try it on a Termix server (26.11.2 or newer) with Plugin developer mode on:
 
 ```bash
 npx termix-plugin dev --server http://localhost:30001 --key tmx_your_key
