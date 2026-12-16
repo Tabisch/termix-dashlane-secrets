@@ -46,6 +46,10 @@ aren't obvious from the code, and anything that has bitten you before.
   `api.ts` signs and sends `sync/GetLatestContent` with `@dashlane/apiconnect-worker` over `ctx.fetch`,
   `crypto.ts` decrypts Dashlane's `$1$...` payloads (ported from the Dashlane CLI, Apache-2.0),
   `vault.ts` turns transactions into logins and collections.
+- Requests must look like the Dashlane CLI's, because the device keys belong to its app: its app keys,
+  user agent `Dashlane CLI v<DCLI_VERSION>` and the unsigned `dashlane-client-agent` header
+  (`platform: server_cli`). Without them Dashlane's gateway answered 403 with an HTML page (1.2.1).
+  A non-JSON answer becomes `DashlaneApiError` code `dashlane_blocked`, naming the server that sent it.
 - `core-credentials.ts`: Termix's `/credentials` API on `127.0.0.1:30001` with a token from
   `ctx.auth.issueUserToken`. The SDK can only create SSH key credentials, so this is the only way to write
   password credentials.
