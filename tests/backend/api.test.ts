@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
+  BlockCooldown,
+  blockCooldown,
   DCLI_VERSION,
   DashlaneApiError,
   getLatestContent,
@@ -23,6 +25,8 @@ function fakeFetch(response: Response) {
 }
 
 describe("Dashlane API", () => {
+  beforeEach(() => blockCooldown.reached());
+
   it("sends the headers the Dashlane CLI sends", async () => {
     const { fetch, calls } = fakeFetch(
       new Response(
@@ -87,5 +91,72 @@ describe("Dashlane API", () => {
     const error = await getLatestContent(fetch, key).catch((e) => e);
     expect(error.message).toBe("Nope");
     expect(error.code).toBe("invalid_authentication");
+  });
+
+  it("stops asking Dashlane for a while after a firewall block", async () => {
+    let calls = 0;
+    const fetch: PluginFetch = async () => {
+      calls++;
+      return new Response("<title>Attention Required! | Cloudflare</title>", {
+        status: 403,
+      });
+    };
+    await expect(getLatestContent(fetch, key)).rejects.toThrow(
+      "Attention Required",
+    );
+    const error = await getLatestContent(fetch, key).catch((e) => e);
+    expect(error.code).toBe("dashlane_blocked");
+    expect(error.message).toMatch(
+      /Not asking Dashlane again before \d\d:\d\d UTC/,
+    );
+    expect(calls).toBe(1);
+  });
+
+  it("asks again once Dashlane's API answers", async () => {
+    blockCooldown.blocked(new DashlaneApiError("blocked", "dashlane_blocked"));
+    blockCooldown.reached();
+    const { fetch, calls } = fakeFetch(
+      new Response(
+        JSON.stringify({ data: { transactions: [], timestamp: 1 } }),
+      ),
+    );
+    await getLatestContent(fetch, key);
+    expect(calls).toHaveLength(1);
+  });
+});
+
+function waiting(cooldown: BlockCooldown): boolean {
+  try {
+    cooldown.check();
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+describe("BlockCooldown", () => {
+  it("waits 5 minutes, then doubles up to an hour, and resets", () => {
+    let now = 0;
+    const cooldown = new BlockCooldown(() => now);
+    const error = new DashlaneApiError("blocked", "dashlane_blocked", 403);
+    const waits: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      cooldown.blocked(error);
+      const start = now;
+      expect(() => cooldown.check()).toThrow("blocked");
+      // Step a minute at a time until it lets requests through again.
+      while (waiting(cooldown)) now += 60_000;
+      waits.push((now - start) / 60_000);
+    }
+    expect(waits).toEqual([5, 10, 20, 40, 60, 60]);
+    cooldown.blocked(error);
+    cooldown.reached();
+    expect(() => cooldown.check()).not.toThrow();
+    cooldown.blocked(error);
+    const start = now;
+    now += 5 * 60_000 - 1;
+    expect(() => cooldown.check()).toThrow();
+    now = start + 5 * 60_000;
+    expect(() => cooldown.check()).not.toThrow();
   });
 });

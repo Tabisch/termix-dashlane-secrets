@@ -59,12 +59,58 @@ export class DashlaneApiError extends Error {
   }
 }
 
+/**
+ * After Dashlane's firewall blocks a request, every request is held back for
+ * a while. Termix resolves `dashlane://` references each time a host is used,
+ * and host metrics do that every few seconds, so without this a block turns
+ * into a stream of retries that keeps the firewall blocking. The wait starts
+ * at 5 minutes and doubles up to an hour while blocks go on. Cloudflare
+ * blocks by IP address, so this is shared by every user of this server.
+ */
+export class BlockCooldown {
+  static readonly FIRST_MS = 5 * 60_000;
+  static readonly MAX_MS = 60 * 60_000;
+  private until = 0;
+  private waitMs = 0;
+  private lastError?: DashlaneApiError;
+
+  constructor(private readonly now: () => number = Date.now) {}
+
+  /** Throws the last block's error while the wait runs. */
+  check(): void {
+    if (!this.lastError || this.now() >= this.until) return;
+    const at = new Date(this.until).toISOString().slice(11, 16);
+    throw new DashlaneApiError(
+      `${this.lastError.message}. Not asking Dashlane again before ${at} UTC`,
+      this.lastError.code,
+      this.lastError.status,
+    );
+  }
+
+  blocked(error: DashlaneApiError): void {
+    this.waitMs = this.waitMs
+      ? Math.min(this.waitMs * 2, BlockCooldown.MAX_MS)
+      : BlockCooldown.FIRST_MS;
+    this.until = this.now() + this.waitMs;
+    this.lastError = error;
+  }
+
+  reached(): void {
+    this.until = 0;
+    this.waitMs = 0;
+    this.lastError = undefined;
+  }
+}
+
+export const blockCooldown = new BlockCooldown();
+
 async function requestUserApi<T>(
   fetch: PluginFetch,
   key: DeviceKey,
   path: string,
   payload: Record<string, unknown>,
 ): Promise<T> {
+  blockCooldown.check();
   const response = await postRequestAPI<Response>({
     path: `v1/${path}`,
     payload,
@@ -95,12 +141,25 @@ async function requestUserApi<T>(
   try {
     parsed = JSON.parse(body);
   } catch {
-    throw new DashlaneApiError(
+    const error = new DashlaneApiError(
       notJsonMessage(response, body),
       "dashlane_blocked",
       response.status,
     );
+    blockCooldown.blocked(error);
+    throw error;
   }
+  if (response.status === 429) {
+    const error = new DashlaneApiError(
+      "Dashlane answered 429: too many requests",
+      "dashlane_blocked",
+      429,
+    );
+    blockCooldown.blocked(error);
+    throw error;
+  }
+  // Dashlane's API itself answered, so the firewall let the request through.
+  blockCooldown.reached();
   if (!response.ok || parsed.errors?.length) {
     const first = parsed.errors?.[0];
     throw new DashlaneApiError(

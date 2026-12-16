@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type { PluginContext } from "@termix-ssh/plugin-sdk/backend";
 import { getLatestContent } from "./dashlane/api.js";
+import { dashlaneTransport } from "./dashlane/transport.js";
 import { createDecryptor } from "./dashlane/crypto.js";
 import { parseDeviceKey, type DeviceKey } from "./dashlane/device-key.js";
 import {
@@ -61,7 +62,7 @@ export async function loadVault(
   ctx: PluginContext,
   key: DeviceKey,
 ): Promise<Vault> {
-  const latest = await getLatestContent(ctx.fetch, key);
+  const latest = await getLatestContent(dashlaneTransport.fetch, key);
   const vault = await buildVault(
     latest.transactions ?? [],
     createDecryptor(key.masterPassword),
