@@ -110,6 +110,7 @@ async function start(permissions: string[] = ["dashlane-secrets.use"]) {
     pluginId: manifest.id,
     manifest,
     capabilities: manifest.capabilities,
+    sandbox: true,
     db: db.database,
     router: () => (router = express.Router()),
     permissions,
